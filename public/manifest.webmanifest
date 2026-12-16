@@ -1,0 +1,14 @@
+{
+  "name": "분홍빛 메아리",
+  "short_name": "분홍빛 메아리",
+  "description": "내가 건넨 다정함이 나에게 돌아오는 곳",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#FFF9F1",
+  "theme_color": "#FFF9F1",
+  "lang": "ko",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}
