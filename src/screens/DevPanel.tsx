@@ -8,7 +8,7 @@ import { addDays, toLocalDate } from '../lib/dates';
  */
 export function devEnabled(): boolean {
   try {
-    if (new URLSearchParams(location.search).has('dev')) sessionStorage.setItem('pink-echo:dev', '1');
+    if (new URLSearchParams(location.search).has('dev') || location.hash === '#dev') sessionStorage.setItem('pink-echo:dev', '1');
     return sessionStorage.getItem('pink-echo:dev') === '1';
   } catch {
     return false;
