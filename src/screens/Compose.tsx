@@ -151,7 +151,7 @@ export function Compose({ onBack, onSaved }: Props) {
   };
 
   const companion = isBird ? (
-    <Parrot mood={recState === 'recording' ? 'listening' : 'idle'} inNest petals={0} label="귀 기울이는 아기 앵무새" />
+    <Parrot layout="center" mood={recState === 'recording' ? 'listening' : 'idle'} petals={0} label="귀 기울이는 아기 앵무새" />
   ) : (
     <Egg stage={state.growthStage} listening={recState === 'recording'} level={level} interactive={false} petals={Math.min(entries.length, 6)} />
   );

@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { ArtDefs, LightMotes } from './components/Art';
+import { ArtDefs, CornerDecor, LightMotes } from './components/Art';
 import { useRoute } from './components/ui';
 import { StoreProvider, useStore, type AddResult } from './lib/store';
 import { Onboarding } from './screens/Onboarding';
@@ -62,8 +62,10 @@ export function App() {
     <StoreProvider>
       <ArtDefs />
       <div className="paper" aria-hidden="true" />
+      <div className="bokeh" aria-hidden="true" />
       <LightMotes />
       <div className="app">
+        <CornerDecor />
         <Screens />
       </div>
       {dev && <DevPanel />}

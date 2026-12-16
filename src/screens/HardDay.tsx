@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Egg } from '../components/Egg';
 import { Parrot, type Mood } from '../components/Parrot';
 import { TopBar } from '../components/ui';
+import { withGa } from '../components/Decor';
 import { useStore } from '../lib/store';
 import { stopAllPlayback, type Playback } from '../lib/audio';
 import { speakEntry, speakPlain, DELIVERY_NOTE, type Delivery } from '../lib/voice';
@@ -63,7 +64,7 @@ export function HardDay({ onBack }: { onBack: () => void }) {
     <main className="screen hardday">
       <TopBar onBack={onBack} />
       <div className="stage-area">
-        {isBird ? <Parrot mood={mood} label={`${name}가 곁에 있어요`} /> : <Egg stage={state.growthStage} glowing={speaking} interactive={false} level={speaking ? 0.3 : 0} />}
+        {isBird ? <Parrot mood={mood} label={`${withGa(name)} 곁에 있어요`} /> : <Egg stage={state.growthStage} glowing={speaking} interactive={false} level={speaking ? 0.3 : 0} />}
       </div>
 
       <div className="hardday-text" aria-live="polite">

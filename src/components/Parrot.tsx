@@ -1,180 +1,218 @@
 import { useEffect, useRef, useState } from 'react';
 import { levelBus } from '../lib/audio';
-import { NestBack, NestFront, RestingPetals } from './Art';
+import { Ground, NestBack, NestFront, RestingPetals, Sparkle } from './Art';
+import { EGG_PATH } from './Egg';
 
-export type Mood = 'idle' | 'listening' | 'speaking' | 'happy' | 'resting';
+export type Mood = 'idle' | 'listening' | 'speaking' | 'happy' | 'resting' | 'thanks';
 
-/** 솜털 느낌의 울퉁불퉁한 타원 */
-function fluffy(cx: number, cy: number, rx: number, ry: number, bumps: number, amp: number): string {
-  const pts: Array<[number, number]> = [];
-  const n = bumps * 2;
-  for (let i = 0; i <= n; i++) {
-    const t = (i / n) * Math.PI * 2 - Math.PI / 2;
-    const k = i % 2 === 0 ? 1 : 1 + amp;
-    pts.push([cx + Math.cos(t) * rx * k, cy + Math.sin(t) * ry * k]);
-  }
-  let d = `M${pts[0][0].toFixed(1)} ${pts[0][1].toFixed(1)}`;
-  for (let i = 1; i < pts.length; i += 2) {
-    const c = pts[i];
-    const e = pts[i + 1] ?? pts[0];
-    d += ` Q${c[0].toFixed(1)} ${c[1].toFixed(1)} ${e[0].toFixed(1)} ${e[1].toFixed(1)}`;
-  }
-  return d + ' Z';
+export const BIRD_SRC = `${import.meta.env.BASE_URL}art/parrot.webp`;
+/** 원본 그림의 크기와 눈 위치 (이미지 좌표) */
+const IMG_W = 880;
+const IMG_H = 1155;
+const EYES = [
+  { cx: 448, cy: 440, rx: 52, ry: 55, rot: 0 },
+  { cx: 728, cy: 354, rx: 42, ry: 52, rot: -12 },
+];
+
+/**
+ * 그림 위에 덮는 눈꺼풀. 깜빡임·잠든 눈·웃는 눈을 표현합니다.
+ * kind: 'sleep' 아래로 감은 눈 / 'smile' 웃으며 감은 눈
+ */
+function Lids({ kind }: { kind: 'sleep' | 'smile' }) {
+  return (
+    <g className="lids">
+      {EYES.map((e, i) => (
+        <g key={i} transform={`rotate(${e.rot} ${e.cx} ${e.cy})`}>
+          <ellipse cx={e.cx} cy={e.cy} rx={e.rx + 12} ry={e.ry + 12} fill="url(#gLid)" filter="url(#lid)" />
+          <ellipse cx={e.cx} cy={e.cy} rx={e.rx + 4} ry={e.ry + 4} fill="#FBE0D2" />
+          {kind === 'sleep' ? (
+            <path
+              d={`M${e.cx - e.rx * 0.95} ${e.cy - 2} Q ${e.cx} ${e.cy + e.ry * 0.7} ${e.cx + e.rx * 0.95} ${e.cy - 2}`}
+              stroke="#5B3F35"
+              strokeWidth="9"
+              fill="none"
+              strokeLinecap="round"
+            />
+          ) : (
+            <path
+              d={`M${e.cx - e.rx * 0.9} ${e.cy + 10} Q ${e.cx} ${e.cy - e.ry * 0.75} ${e.cx + e.rx * 0.9} ${e.cy + 10}`}
+              stroke="#5B3F35"
+              strokeWidth="9"
+              fill="none"
+              strokeLinecap="round"
+            />
+          )}
+        </g>
+      ))}
+    </g>
+  );
 }
 
-// 새는 둥지(y≈206) 안에 앉아 있도록 배치합니다.
-const BODY = fluffy(100, 150, 58, 54, 22, 0.035);
-const BELLY = fluffy(100, 170, 34, 28, 14, 0.05);
-
-interface Props {
+interface BirdProps {
   mood?: Mood;
-  petals?: number;
-  inNest?: boolean;
-  onTap?: () => void;
-  label?: string;
-  className?: string;
-  /** 부화 장면에서 눈을 감고 있게 할 때 */
+  /** 장면 좌표에서의 위치·크기 */
+  x: number;
+  y: number;
+  width: number;
   eyesClosed?: boolean;
+  onTap?: () => void;
 }
 
-export function ParrotFigure({ mood = 'idle', eyesClosed, onTap }: { mood?: Mood; eyesClosed?: boolean; onTap?: () => void }) {
-  const jawRef = useRef<SVGGElement>(null);
-  const mouthRef = useRef<SVGEllipseElement>(null);
+/** 수채화 앵무새 그림 + 감정 표현 */
+export function BirdImage({ mood = 'idle', x, y, width, eyesClosed, onTap }: BirdProps) {
+  const talkRef = useRef<SVGGElement>(null);
   const [blink, setBlink] = useState(false);
+  const scale = width / IMG_W;
 
-  // 말하는 동안 실제 음량에 맞춰 부리를 움직입니다.
+  // 말하는 동안 실제 음량에 맞춰 몸을 통통 움직입니다.
   useEffect(() => {
     if (mood !== 'speaking') {
-      jawRef.current?.setAttribute('transform', '');
-      mouthRef.current?.setAttribute('ry', '0');
+      talkRef.current?.setAttribute('transform', '');
       return;
     }
     let smooth = 0;
     return levelBus.subscribe((v) => {
-      smooth = smooth * 0.55 + v * 0.45;
-      const open = Math.min(1, smooth);
-      jawRef.current?.setAttribute('transform', `translate(0 ${(open * 5).toFixed(2)}) rotate(${(open * 6).toFixed(2)} 100 152)`);
-      mouthRef.current?.setAttribute('ry', (open * 4.5).toFixed(2));
+      smooth = smooth * 0.6 + v * 0.4;
+      const sx = 1 + smooth * 0.025;
+      const sy = 1 - smooth * 0.04;
+      const rot = smooth * 2.5;
+      talkRef.current?.setAttribute(
+        'transform',
+        `translate(${IMG_W / 2} ${IMG_H}) rotate(${rot.toFixed(2)}) scale(${sx.toFixed(3)} ${sy.toFixed(3)}) translate(${-IMG_W / 2} ${-IMG_H})`
+      );
     });
   }, [mood]);
 
-  // 자연스러운 눈 깜빡임
+  // 가끔 눈을 깜빡여요
   useEffect(() => {
-    if (mood === 'resting' || eyesClosed) return;
+    if (mood === 'resting' || mood === 'thanks' || eyesClosed) return;
     let t: number;
     const schedule = () => {
       t = window.setTimeout(() => {
         setBlink(true);
-        window.setTimeout(() => setBlink(false), 140);
+        window.setTimeout(() => setBlink(false), 150);
         schedule();
-      }, 2400 + Math.random() * 3200);
+      }, 3000 + Math.random() * 3500);
     };
     schedule();
     return () => clearTimeout(t);
   }, [mood, eyesClosed]);
 
-  const closed = mood === 'resting' || eyesClosed;
+  const lid = mood === 'resting' || eyesClosed ? 'sleep' : mood === 'thanks' || mood === 'happy' ? 'smile' : blink ? 'sleep' : null;
 
   return (
-    <g className={`parrot mood-${mood}`} onClick={onTap}>
-      <g className="parrot-tilt">
-        <g className="parrot-breath">
-          {/* 날개 */}
-          <g className="wing wing-l">
-            <path d="M50 140 C 36 148, 34 172, 46 184 C 54 178, 60 160, 58 142 Z" fill="url(#gWing)" filter="url(#wcSoft)" />
-            <path d="M46 160 q 4 10 2 18" stroke="#C97F93" strokeWidth="0.9" fill="none" opacity="0.6" />
-          </g>
-          <g className="wing wing-r">
-            <path d="M150 140 C 164 148, 166 172, 154 184 C 146 178, 140 160, 142 142 Z" fill="url(#gWing)" filter="url(#wcSoft)" />
-            <path d="M154 160 q -4 10 -2 18" stroke="#C97F93" strokeWidth="0.9" fill="none" opacity="0.6" />
-          </g>
-
-          {/* 몸 */}
-          <g filter="url(#wc)">
-            <path d={BODY} fill="url(#gBody)" />
-          </g>
-          <path d={BELLY} fill="url(#gBelly)" />
-          {/* 솜털 결 */}
-          <g stroke="#FFF6F4" strokeWidth="1" strokeLinecap="round" opacity="0.55" fill="none">
-            <path d="M84 184 q 3 -4 6 0" />
-            <path d="M104 190 q 3 -4 6 0" />
-            <path d="M94 176 q 3 -4 6 0" />
-            <path d="M114 178 q 3 -4 6 0" />
-          </g>
-
-          {/* 머리 깃털 */}
-          <g className="crest" filter="url(#wcSoft)">
-            <path d="M98 100 C 90 90, 88 80, 92 72 C 100 80, 102 90, 100 100 Z" fill="#E39AAD" />
-            <path d="M101 100 C 104 88, 112 80, 120 80 C 116 90, 110 97, 103 101 Z" fill="#E9A7B7" />
-            <path d="M97 101 C 90 95, 82 94, 78 97 C 84 102, 90 103, 97 102 Z" fill="#EDB6C3" />
-          </g>
-
-          {/* 볼 홍조 */}
-          <ellipse cx="66" cy="158" rx="11" ry="6.5" fill="#F09AAE" opacity="0.45" filter="url(#blur2)" />
-          <ellipse cx="134" cy="158" rx="11" ry="6.5" fill="#F09AAE" opacity="0.45" filter="url(#blur2)" />
-
-          {/* 눈 */}
-          {closed ? (
-            <g stroke="#3A2C29" strokeWidth="2.2" strokeLinecap="round" fill="none">
-              <path d="M73 142 Q 80 148 87 142" />
-              <path d="M113 142 Q 120 148 127 142" />
+    <g transform={`translate(${x} ${y}) scale(${scale})`}>
+      <g className={`bird mood-${mood}`} onClick={onTap}>
+        <g className="bird-tilt">
+          <g className="bird-breath">
+            <g ref={talkRef}>
+              <ellipse cx={IMG_W * 0.5} cy={IMG_H - 10} rx={IMG_W * 0.34} ry="34" fill="#7C6656" opacity="0.18" filter="url(#lid)" />
+              <image href={BIRD_SRC} width={IMG_W} height={IMG_H} preserveAspectRatio="xMidYMid meet" />
+              {lid && <Lids kind={lid} />}
             </g>
-          ) : (
-            <g className={`eyes ${blink ? 'blink' : ''}`}>
-              <circle cx="80" cy="141" r="7.6" fill="#2E2422" />
-              <circle cx="82.8" cy="137.8" r="2.6" fill="#FFFFFF" />
-              <circle cx="78" cy="144.4" r="1.1" fill="#FFFFFF" opacity="0.8" />
-              <circle cx="120" cy="141" r="7.6" fill="#2E2422" />
-              <circle cx="122.8" cy="137.8" r="2.6" fill="#FFFFFF" />
-              <circle cx="118" cy="144.4" r="1.1" fill="#FFFFFF" opacity="0.8" />
-            </g>
-          )}
-
-          {/* 부리 */}
-          <ellipse ref={mouthRef} cx="100" cy="156" rx="5" ry="0" fill="#B86A7A" />
-          <g ref={jawRef}>
-            <path d="M94 152 Q 100 165 106 152 Q 100 156 94 152 Z" fill="#EBD3A9" stroke="#D3B98F" strokeWidth="0.6" />
           </g>
+        </g>
+        {/* 감정 표시 */}
+        {mood === 'listening' && (
+          <text className="mark mark-q" x={IMG_W * 0.92} y={IMG_H * 0.12} fontSize="200" fill="#D9B46A" fontFamily="'Noto Serif KR', serif">
+            ?
+          </text>
+        )}
+        {(mood === 'speaking' || mood === 'happy') && (
+          <g className="mark mark-lines" stroke="#E0BD72" strokeWidth="18" strokeLinecap="round">
+            <path d={`M${IMG_W * 0.98} ${IMG_H * 0.3} l 90 -40`} />
+            <path d={`M${IMG_W * 1.0} ${IMG_H * 0.38} l 110 0`} />
+            <path d={`M${IMG_W * 0.98} ${IMG_H * 0.46} l 90 40`} />
+            {mood === 'happy' && (
+              <>
+                <path d={`M${IMG_W * 0.1} ${IMG_H * 0.2} l -80 -50`} />
+                <path d={`M${IMG_W * 0.04} ${IMG_H * 0.3} l -100 -10`} />
+              </>
+            )}
+          </g>
+        )}
+        {mood === 'resting' && (
+          <g className="mark mark-z" fill="#B48A6A" fontFamily="'Noto Serif KR', serif" fontWeight="600">
+            <text x={IMG_W * 0.86} y={IMG_H * 0.12} fontSize="150">z</text>
+            <text x={IMG_W * 0.98} y={IMG_H * 0.02} fontSize="110">z</text>
+          </g>
+        )}
+        {mood === 'thanks' && (
           <path
-            d="M91 147 C 93 140, 107 140, 109 147 C 108 154, 103 159, 100 161 C 97 159, 92 154, 91 147 Z"
-            fill="url(#gBeak)"
-            stroke="#D9C29A"
-            strokeWidth="0.8"
+            className="mark mark-heart"
+            transform={`translate(${IMG_W * 0.86} ${IMG_H * 0.02}) scale(9)`}
+            d="M12 20s-7-4.4-7-10a4 4 0 017-2.6A4 4 0 0119 10c0 5.6-7 10-7 10z"
+            fill="#EE9AA8"
           />
-          <ellipse cx="96.5" cy="145" rx="2.4" ry="1.2" fill="#FFFFFF" opacity="0.7" />
-
-          {/* 발 */}
-          <g fill="#EEC6B8" stroke="#D9A898" strokeWidth="0.6">
-            <path d="M84 200 q -4 6 -1 8 q 3 -2 4 -4 q 1 3 4 3 q 1 -4 -3 -8 z" />
-            <path d="M116 200 q 4 6 1 8 q -3 -2 -4 -4 q -1 3 -4 3 q -1 -4 3 -8 z" />
-          </g>
-        </g>
+        )}
       </g>
-      {mood === 'resting' && (
-        <g className="zzz" fill="#A76D7E" fontFamily="'Noto Serif KR', serif" fontSize="12">
-          <text x="140" y="104">z</text>
-          <text x="150" y="92" fontSize="9">z</text>
-        </g>
-      )}
     </g>
   );
 }
 
-export function Parrot({ mood = 'idle', petals = 0, inNest = true, onTap, label, className = '' }: Props) {
+interface Props {
+  mood?: Mood;
+  petals?: number;
+  onTap?: () => void;
+  label?: string;
+  className?: string;
+  /** 둥지 옆에 앉아 있는 장면(홈) / 둥지 없이 가운데(작은 화면) */
+  layout?: 'home' | 'center';
+}
+
+export function Parrot({ mood = 'idle', petals = 0, onTap, label, className = '', layout = 'home' }: Props) {
   return (
     <svg
-      viewBox="0 0 200 250"
-      className={`character parrot-svg ${className}`}
+      viewBox="0 0 320 280"
+      className={`character scene parrot-scene ${className}`}
       role={onTap ? 'button' : 'img'}
       tabIndex={onTap ? 0 : -1}
       aria-label={label ?? '분홍색 아기 앵무새'}
       onKeyDown={(e) => onTap && (e.key === 'Enter' || e.key === ' ') && onTap()}
     >
-      <ellipse cx="100" cy="140" rx="96" ry="100" fill="url(#gGlow)" opacity="0.45" className="egg-glow" />
-      {inNest && <NestBack />}
-      <ParrotFigure mood={mood} onTap={onTap} />
-      {inNest && <NestFront />}
+      <ellipse cx="150" cy="130" rx="140" ry="120" fill="url(#gGlow)" opacity="0.5" className="egg-glow" />
+      <Ground />
+      {layout === 'home' ? (
+        <>
+          {/* 깨진 알껍데기가 남은 둥지 */}
+          <NestBack cx={242} cy={208} s={0.62} />
+          <g transform="translate(206 150) scale(0.36) rotate(-10 100 150)">
+            <g clipPath="url(#shellClip)">
+              <g filter="url(#wc)">
+                <path d={EGG_PATH} fill="url(#gEgg)" />
+              </g>
+            </g>
+            <path d="M34 126 L50 132 L70 118 L90 134 L110 116 L130 132 L150 114 L170 130 L166 120" fill="none" stroke="#D8A2AC" strokeWidth="2" />
+            <ellipse cx="100" cy="130" rx="62" ry="9" fill="#E3B0B7" opacity="0.55" />
+          </g>
+          <g transform="translate(276 186) scale(0.2) rotate(70 100 100)">
+            <g clipPath="url(#shellTopClip)">
+              <g filter="url(#wc)">
+                <path d={EGG_PATH} fill="url(#gEgg)" />
+              </g>
+            </g>
+          </g>
+          <NestFront cx={242} cy={208} s={0.62} flowers={false} />
+          <BirdImage mood={mood} x={42} y={34} width={150} onTap={onTap} />
+        </>
+      ) : (
+        <BirdImage mood={mood} x={92} y={30} width={140} onTap={onTap} />
+      )}
       <RestingPetals count={petals} />
+      {mood === 'happy' && (
+        <g>
+          <Sparkle x={210} y={60} s={1} />
+          <Sparkle x={40} y={80} s={0.8} delay={0.4} />
+        </g>
+      )}
+      <defs>
+        <clipPath id="shellClip">
+          <polygon points="0,250 200,250 200,120 170,128 150,112 130,130 110,114 90,132 70,116 50,130 30,118 0,124" />
+        </clipPath>
+        <clipPath id="shellTopClip">
+          <polygon points="0,0 200,0 200,100 170,108 150,92 130,110 110,94 90,112 70,96 50,110 30,98 0,104" />
+        </clipPath>
+      </defs>
     </svg>
   );
 }

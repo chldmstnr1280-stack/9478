@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 
-export type IconName = 'back' | 'mic' | 'stop' | 'play' | 'pause' | 'heart' | 'heartFill' | 'book' | 'gear' | 'pen' | 'trash' | 'keyboard' | 'close' | 'refresh' | 'leaf';
+export type IconName = 'back' | 'mic' | 'stop' | 'play' | 'pause' | 'heart' | 'heartFill' | 'book' | 'gear' | 'pen' | 'trash' | 'keyboard' | 'close' | 'refresh' | 'leaf' | 'feather' | 'moon' | 'chat' | 'heartLeaf' | 'chevron';
 
 const ICONS: Record<IconName, ReactNode> = {
   back: <path d="M15 5l-7 7 7 7" />,
@@ -43,6 +43,26 @@ const ICONS: Record<IconName, ReactNode> = {
   close: <path d="M6 6l12 12M18 6L6 18" />,
   refresh: <path d="M19 8a7.5 7.5 0 10.8 6M19 3.5V8h-4.5" />,
   leaf: <path d="M5 19c0-8 6-13 14-14-1 8-6 14-14 14zM5 19l7-7" />,
+  feather: (
+    <>
+      <path d="M20 4C12 4 6 9 5 17l-1 3" />
+      <path d="M20 4c0 7-5 12-13 13M9 13h6M11 10h6" />
+    </>
+  ),
+  moon: <path d="M19 15.5A8 8 0 018.5 5a7.5 7.5 0 1010.5 10.5z" />,
+  chat: (
+    <>
+      <path d="M4 12c0-4 3.6-7 8-7s8 3 8 7-3.6 7-8 7c-1.2 0-2.4-.2-3.4-.6L4 20l1.3-3.6C4.5 15.1 4 13.6 4 12z" />
+      <path d="M9 12h.01M12 12h.01M15 12h.01" />
+    </>
+  ),
+  heartLeaf: (
+    <>
+      <path d="M12 13s-4-2.6-4-5.6a2.3 2.3 0 014-1.4 2.3 2.3 0 014 1.4C16 10.4 12 13 12 13z" />
+      <path d="M12 21v-5M12 18c-2-2-5-2-7-1 2 2 5 2 7 1zM12 18c2-2 5-2 7-1-2 2-5 2-7 1z" />
+    </>
+  ),
+  chevron: <path d="M9 5l7 7-7 7" />,
 };
 
 export function Icon({ name, size = 22 }: { name: IconName; size?: number }) {
