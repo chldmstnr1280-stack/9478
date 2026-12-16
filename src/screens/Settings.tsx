@@ -4,6 +4,7 @@ import { useStore } from '../lib/store';
 import { recordingSupport, voiceConversionSupported } from '../lib/audio';
 import { getKoreanVoice, recognitionSupported, ttsSupported } from '../lib/speech';
 import { storagePersistent } from '../lib/db';
+import { IN_TOSS } from '../lib/toss';
 
 function Toggle({ label, desc, checked, onChange, disabled }: { label: string; desc?: string; checked: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
   return (
@@ -97,10 +98,12 @@ export function Settings({ onBack }: { onBack: () => void }) {
       <section className="setting-group">
         <h2 className="group-title">개인정보와 기록</h2>
         <p className="pad small-text">
-          건넨 말과 녹음은 모두 이 기기의 브라우저 안에만 저장돼요. 회원가입이나 서버 전송은 없어요. 지금 {entries.length}개의 말이 담겨 있어요.
+          건넨 말과 녹음은 모두 이 기기 안에만 저장돼요. 회원가입이나 서버 전송은 없어요. 지금 {entries.length}개의 말이 담겨 있어요.
         </p>
         <p className="pad tiny muted">
-          브라우저의 방문 기록·사이트 데이터를 지우면 기록이 함께 사라질 수 있어요.
+          {IN_TOSS
+            ? '성장 상태와 글로 적은 말은 토스 앱 안 저장소에도 함께 보관돼요. 녹음한 목소리는 이 기기에만 있어서, 토스 앱을 지우면 사라질 수 있어요.'
+            : '브라우저의 방문 기록·사이트 데이터를 지우면 기록이 함께 사라질 수 있어요.'}
           {!storagePersistent && ' 지금 브라우저에서는 저장소를 쓸 수 없어, 앱을 닫으면 말이 사라져요.'}
         </p>
         <button className="btn danger-ghost" onClick={() => setConfirmReset(1)}>

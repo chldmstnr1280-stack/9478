@@ -2345,3 +2345,14 @@ body {
     max-height: 36vh;
   }
 }
+
+/* ───────── 토스 미니앱 ───────── */
+
+/* 토스 내비게이션 바가 뒤로가기를 제공하므로 화면 안의 뒤로 버튼은 숨겨요. */
+html.in-toss .topbar > .icon-btn[aria-label='뒤로'] {
+  visibility: hidden;
+}
+
+.splash {
+  min-height: 100dvh;
+}

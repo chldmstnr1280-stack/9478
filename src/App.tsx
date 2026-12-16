@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArtDefs, CornerDecor, LightMotes } from './components/Art';
 import { useRoute } from './components/ui';
 import { StoreProvider, useStore, type AddResult } from './lib/store';
@@ -11,12 +11,22 @@ import { Archive } from './screens/Archive';
 import { HardDay } from './screens/HardDay';
 import { Settings } from './screens/Settings';
 import { DevPanel, devEnabled } from './screens/DevPanel';
+import { IN_TOSS, subscribeBack } from './lib/toss';
 
 function Screens() {
-  const { state, update } = useStore();
+  const { state, update, entriesLoaded } = useStore();
   const [route, go, back] = useRoute();
+  const atRoot = useRef(true);
+  atRoot.current = !state.onboardingCompleted || state.petStage === 'hatching' || route.name === 'home';
+
+  // 토스 내비게이션 바·시스템 뒤로가기: 앱 안 이전 화면 → 첫 화면이면 미니앱 닫기
+  useEffect(() => subscribeBack(() => atRoot.current), []);
+
   const [flash, setFlash] = useState<SavedFlash | null>(null);
   const clearFlash = useCallback(() => setFlash(null), []);
+
+  // 토스 앱 저장소에서 상태를 되살리는 동안 첫 화면을 잠깐 기다립니다.
+  if (IN_TOSS && !entriesLoaded) return <div className="splash" aria-hidden="true" />;
 
   if (!state.onboardingCompleted) {
     return (

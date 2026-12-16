@@ -6,6 +6,7 @@ import { useStore, type AddResult } from '../lib/store';
 import { MicError, playRecording, recordingSupport, startRecording, stopAllPlayback, type Playback, type Recording } from '../lib/audio';
 import { recognitionSupported, startTranscriber, type Transcriber } from '../lib/speech';
 import { dailyPhrases, PHRASES, type Phrase } from '../lib/phrases';
+import { ensureMicPermission } from '../lib/toss';
 import { checkText, HELP_LINES, type SafetyLevel } from '../lib/safety';
 
 const MAX_SEC = 30;
@@ -72,6 +73,11 @@ export function Compose({ onBack, onSaved }: Props) {
   const startRec = async () => {
     setMicError(null);
     stopAllPlayback();
+    if ((await ensureMicPermission()) === 'denied') {
+      setMicError('마이크 권한이 꺼져 있어요. 글로도 충분히 건넬 수 있어요.');
+      setMode('text');
+      return;
+    }
     try {
       recRef.current = await startRecording();
       setBlob(null);

@@ -4,6 +4,7 @@ import type { KindnessEntry } from './db';
 import type { Category } from './phrases';
 import { toLocalDate } from './dates';
 import { checkText } from './safety';
+import { IN_TOSS, backupClear, backupGet, backupSet } from './toss';
 import { forgetCachedVoice, setAmbient, sfx, stopAllPlayback } from './audio';
 
 export type PetStage = 'egg' | 'hatching' | 'bird';
@@ -25,6 +26,27 @@ export interface AppState {
 }
 
 const KEY = 'pink-echo:state:v1';
+const ENTRIES_KEY = 'pink-echo:entries:v1';
+
+const PET_ORDER: Record<PetStage, number> = { egg: 0, hatching: 1, bird: 2 };
+
+/** 토스 저장소에 백업된 상태와 기기 상태를 합칩니다. 성장은 줄어들지 않게 합칩니다. */
+function mergeState(local: AppState, remote: Partial<AppState>): AppState {
+  const r = { ...DEFAULT_STATE, ...remote };
+  const activeDates = [...new Set([...local.activeDates, ...r.activeDates])].sort();
+  const useRemoteSettings = !local.onboardingCompleted && r.onboardingCompleted;
+  const base = useRemoteSettings ? { ...r, lastVisitAt: local.lastVisitAt ?? r.lastVisitAt } : local;
+  const petStage = PET_ORDER[r.petStage] > PET_ORDER[local.petStage] ? r.petStage : local.petStage;
+  return {
+    ...base,
+    onboardingCompleted: local.onboardingCompleted || r.onboardingCompleted,
+    activeDates,
+    growthStage: Math.max(local.growthStage, r.growthStage, Math.min(HATCH_DAYS, activeDates.length)),
+    petStage,
+    petName: local.petName || r.petName,
+    hatchedAt: local.hatchedAt ?? r.hatchedAt,
+  };
+}
 export const HATCH_DAYS = 7;
 
 const DEFAULT_STATE: AppState = {
@@ -106,15 +128,40 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   });
 
   useEffect(() => {
-    db.getAllEntries().then((list) => {
+    (async () => {
+      let list = await db.getAllEntries();
+      if (IN_TOSS) {
+        const [rs, re] = await Promise.all([backupGet(KEY), backupGet(ENTRIES_KEY)]);
+        try {
+          if (rs) setState((s) => mergeState(s, JSON.parse(rs)));
+        } catch {
+          /* 손상된 백업은 무시 */
+        }
+        try {
+          if (!list.length && re) {
+            // 녹음 파일은 기기에만 있어서, 글만 되살립니다.
+            const restored = (JSON.parse(re) as KindnessEntry[]).map((e) => ({ ...e, audioBlobId: null }));
+            const withText = restored.filter((e) => e.text);
+            for (const e of withText) await db.putEntry(e);
+            list = withText.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+          }
+        } catch {
+          /* 손상된 백업은 무시 */
+        }
+      }
       setEntries(list);
       setLoaded(true);
-    });
+    })();
   }, []);
 
   useEffect(() => {
     saveState(state);
-  }, [state]);
+    if (entriesLoaded) backupSet(KEY, JSON.stringify(state));
+  }, [state, entriesLoaded]);
+
+  useEffect(() => {
+    if (entriesLoaded) backupSet(ENTRIES_KEY, JSON.stringify(entries));
+  }, [entries, entriesLoaded]);
 
   useEffect(() => {
     sfx.enabled = state.soundEnabled;
@@ -192,6 +239,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     stopAllPlayback();
     setAmbient(false);
     await db.clearAll();
+    await backupClear([KEY, ENTRIES_KEY]);
     try {
       localStorage.removeItem(KEY);
     } catch {

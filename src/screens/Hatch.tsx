@@ -6,6 +6,7 @@ import { useStore } from '../lib/store';
 import { getAudioContext, sfx, stopAllPlayback } from '../lib/audio';
 import { speakEntry, speakPlain, DELIVERY_NOTE, type Delivery } from '../lib/voice';
 import { formatKoreanDate } from '../lib/dates';
+import { haptic } from '../lib/toss';
 
 type Phase = 'intro' | 'shake' | 'crack' | 'open' | 'reveal' | 'wake' | 'message' | 'echo' | 'name';
 
@@ -48,9 +49,14 @@ export function Hatch({ onDone }: { onDone: () => void }) {
     const d = DUR[phase];
     const next = NEXT[phase];
     if (!d || !next) return;
-    if (phase === 'crack') sfx.crack();
+    if (phase === 'shake') haptic('wiggle');
+    if (phase === 'crack') {
+      sfx.crack();
+      haptic('softMedium');
+    }
     if (phase === 'open') {
       sfx.crack();
+      haptic('confetti');
       setTimeout(() => sfx.bloom(), 400);
     }
     if (phase === 'wake') setTimeout(() => sfx.chirp(), 500);

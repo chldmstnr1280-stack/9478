@@ -7,6 +7,7 @@ import { Icon } from '../components/ui';
 import { useStore, HATCH_DAYS } from '../lib/store';
 import { sfx, stopAllPlayback } from '../lib/audio';
 import { speakEntry } from '../lib/voice';
+import { haptic } from '../lib/toss';
 
 export interface SavedFlash {
   grew: boolean;
@@ -34,6 +35,7 @@ export function Home({ flash, clearFlash, go }: Props) {
   useEffect(() => {
     if (!flash) return;
     sfx.chime();
+    haptic('success');
     const t = setTimeout(() => {
       clearFlash();
       if (state.petStage === 'egg' && state.growthStage >= HATCH_DAYS) update({ petStage: 'hatching' });
@@ -146,6 +148,7 @@ function BirdHome({ go, greet, settingsBtn }: { go: (r: string) => void; greet: 
   const tap = () => {
     if (busy.current) return;
     sfx.chirp();
+    haptic('tickWeak');
     setMood('happy');
     clearTimeout(moodTimer.current);
     moodTimer.current = window.setTimeout(() => setMood('idle'), 1600);

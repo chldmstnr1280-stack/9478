@@ -52,3 +52,27 @@ npm run preview  # 빌드 결과 미리보기
 - 음성 인식은 기본으로 꺼져 있으며, 외부 전송 가능성을 안내한 뒤 설정에서 켤 수 있습니다.
 
 이 앱은 웰니스 서비스이며 진단이나 치료를 제공하지 않습니다.
+
+## 토스 미니앱(앱인토스) 출시
+
+`@apps-in-toss/web-framework` 3.x 기반의 비게임 WebView 미니앱으로 구성돼 있어요.
+
+| 파일 | 내용 |
+| --- | --- |
+| `apps-in-toss.config.ts` | 앱 이름(`pink-echo`), 마이크 권한, 토스 내비게이션 바, WebView 옵션, `webBundleDir: 'dist'` |
+| `src/lib/toss.ts` | 토스 환경 감지, 마이크 권한 요청, 뒤로가기(`graniteEvent.backEvent`), 햅틱, 토스 저장소 백업 |
+
+```bash
+npm run dev        # 브라우저 개발. 주소에 ?toss=1 을 붙이면 devtools mock으로 토스 환경을 흉내 내요
+npm run build      # 타입 검사 → vite build → ait build  → 프로젝트 루트에 pink-echo.ait 생성
+npx ait token add  # 콘솔에서 발급한 배포 토큰 등록 (최초 1회)
+npm run deploy     # ait deploy — pink-echo.ait 업로드
+```
+
+토스 안에서 달라지는 점
+
+- 녹음 전에 토스 앱의 마이크 권한을 확인·요청해요. 거부해도 글로 모든 기능을 쓸 수 있어요.
+- 화면 안 뒤로 버튼 대신 토스 내비게이션 바·시스템 뒤로가기를 써요. 첫 화면에서 뒤로 가면 미니앱이 닫혀요.
+- 성장 상태와 글 기록은 토스 앱 저장소(`Storage`)에도 백업되고, WebView 저장소가 비면 되살려요. 녹음 파일은 기기 IndexedDB에만 있어요.
+- 서비스 워커는 등록하지 않아요.
+- `appName`은 앱인토스 콘솔에 등록한 이름과 같아야 해요. 다르면 `apps-in-toss.config.ts`를 고쳐 주세요.
